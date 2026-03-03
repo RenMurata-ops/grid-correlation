@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>9要素の相関図｜事業の意思決定マップ</title>
+  <meta property="og:title" content="9要素の相関図｜事業の意思決定マップ">
+  <meta property="og:description" content="9つの要素をタップすると、影響の繋がりが見えます。事業の判断に迷った時に開いてください。">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://placehold.co/1200x630">
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-color: #f5f0e6;
+      --card-bg: #fffdf7;
+      --text-main: #1a1a1a;
+      --accent: #c9a84c;
+      --accent-dark: #8b7535;
+      --grid-line: rgba(0, 0, 0, 0.06);
+      --affect-to: #d4694a;
+      --affect-from: #4a8fd4;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      --shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.12);
+    }
+
+    html {
+      font-size: 16px;
+    }
+
+    body {
+      font-family: system-ui, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      min-height: 100vh;
+      line-height: 1.6;
+      background-image:
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 1rem;
+    }
+
+    /* Header */
+    header {
+      text-align: center;
+      padding: 1.5rem 0 1rem;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 0.25rem;
+    }
+
+    header p {
+      font-size: 0.875rem;
+      color: #666;
+    }
+
+    /* Grid Labels */
+    .grid-wrapper {
+      position: relative;
+      margin-top: 1rem;
+    }
+
+    .col-labels {
+      display: grid;
+      grid-template-columns: 60px repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 4px;
+      padding-left: 0;
+    }
+
+    .col-labels span {
+      text-align: center;
+      font-size: 0.75rem;
+      color: #888;
+      font-weight: 500;
+    }
+
+    .col-labels span:first-child {
+      visibility: hidden;
+    }
+
+    .grid-container {
+      display: grid;
+      grid-template-columns: 60px repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .row-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      color: #888;
+      font-weight: 500;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      transform: rotate(180deg);
+    }
+
+    /* SVG Overlay */
+    .svg-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .connection-line {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 2;
+      stroke-linecap: round;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .connection-line.active {
+      opacity: 1;
+    }
+
+    .connection-line.animated {
+      stroke-dasharray: 8 4;
+      animation: dash 0.8s linear infinite;
+    }
+
+    @keyframes dash {
+      to {
+        stroke-dashoffset: -12;
+      }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 0.75rem;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: all 0.25s ease;
+      border: 2px solid transparent;
+      min-height: 80px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .card:hover {
+      box-shadow: var(--shadow-hover);
+      transform: translateY(-2px);
+    }
+
+    .card:active {
+      transform: translateY(0);
+    }
+
+    .card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(201, 168, 76, 0.2);
+    }
+
+    .card.affect-to {
+      border-color: var(--affect-to);
+      background: linear-gradient(135deg, var(--card-bg) 0%, rgba(212, 105, 74, 0.1) 100%);
+    }
+
+    .card.affect-from {
+      border-color: var(--affect-from);
+      background: linear-gradient(135deg, var(--card-bg) 0%, rgba(74, 143, 212, 0.1) 100%);
+    }
+
+    .card-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 0.25rem;
+    }
+
+    .card-desc {
+      font-size: 0.7rem;
+      color: #666;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Detail Panel */
+    .detail-panel {
+      background: var(--card-bg);
+      border-radius: 16px;
+      margin-top: 1.5rem;
+      box-shadow: var(--shadow-hover);
+      overflow: hidden;
+      max-height: 0;
+      opacity: 0;
+      transition: max-height 0.4s ease, opacity 0.3s ease, margin 0.3s ease;
+    }
+
+    .detail-panel.open {
+      max-height: 2000px;
+      opacity: 1;
+    }
+
+    .detail-content {
+      padding: 1.5rem;
+    }
+
+    .detail-header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    }
+
+    .detail-icon {
+      width: 48px;
+      height: 48px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 700;
+      font-size: 1.25rem;
+    }
+
+    .detail-title-wrap h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .detail-title-wrap .position {
+      font-size: 0.75rem;
+      color: #888;
+      margin-top: 0.125rem;
+    }
+
+    .detail-desc {
+      font-size: 0.9rem;
+      color: #444;
+      margin-bottom: 1.5rem;
+      line-height: 1.7;
+    }
+
+    /* Relations */
+    .relations-section {
+      margin-bottom: 1.25rem;
+    }
+
+    .relations-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .relations-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #888;
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .relations-title .arrow {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+    }
+
+    .relations-title .arrow.to {
+      background: rgba(212, 105, 74, 0.15);
+      color: var(--affect-to);
+    }
+
+    .relations-title .arrow.from {
+      background: rgba(74, 143, 212, 0.15);
+      color: var(--affect-from);
+    }
+
+    .relation-item {
+      background: rgba(0, 0, 0, 0.02);
+      border-radius: 10px;
+      padding: 0.875rem;
+      margin-bottom: 0.5rem;
+      border-left: 3px solid transparent;
+    }
+
+    .relation-item.to {
+      border-left-color: var(--affect-to);
+    }
+
+    .relation-item.from {
+      border-left-color: var(--affect-from);
+    }
+
+    .relation-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.375rem;
+    }
+
+    .relation-target {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--text-main);
+    }
+
+    .relation-strength {
+      font-size: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .relation-strength .label {
+      color: #888;
+    }
+
+    .relation-strength .dots {
+      color: var(--accent);
+      letter-spacing: 1px;
+    }
+
+    .relation-reason {
+      font-size: 0.8rem;
+      color: #555;
+      line-height: 1.6;
+    }
+
+    .danger-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      background: rgba(212, 105, 74, 0.1);
+      color: var(--affect-to);
+      font-size: 0.7rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      margin-top: 0.5rem;
+      font-weight: 500;
+    }
+
+    .no-relations {
+      font-size: 0.85rem;
+      color: #888;
+      font-style: italic;
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding: 2rem 0 1.5rem;
+      border-top: 1px solid rgba(0, 0, 0, 0.06);
+      margin-top: 2rem;
+    }
+
+    footer .brand {
+      font-size: 0.9rem;
+      color: var(--accent-dark);
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.8rem;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
+    }
+
+    /* Responsive */
+    @media (max-width: 640px) {
+      .container {
+        padding: 0.75rem;
+      }
+
+      header {
+        padding: 1rem 0 0.75rem;
+      }
+
+      header h1 {
+        font-size: 1.25rem;
+      }
+
+      .col-labels {
+        grid-template-columns: 40px repeat(3, 1fr);
+        gap: 6px;
+      }
+
+      .grid-container {
+        grid-template-columns: 40px repeat(3, 1fr);
+        gap: 6px;
+      }
+
+      .row-label {
+        font-size: 0.65rem;
+      }
+
+      .col-labels span {
+        font-size: 0.65rem;
+      }
+
+      .card {
+        padding: 0.5rem;
+        min-height: 70px;
+        border-radius: 10px;
+      }
+
+      .card-title {
+        font-size: 0.8rem;
+      }
+
+      .card-desc {
+        font-size: 0.65rem;
+        -webkit-line-clamp: 2;
+      }
+
+      .detail-content {
+        padding: 1rem;
+      }
+
+      .detail-icon {
+        width: 40px;
+        height: 40px;
+        font-size: 1rem;
+      }
+
+      .detail-title-wrap h2 {
+        font-size: 1.1rem;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .container {
+        padding: 2rem;
+      }
+
+      header h1 {
+        font-size: 1.75rem;
+      }
+
+      .col-labels {
+        grid-template-columns: 80px repeat(3, 1fr);
+        gap: 12px;
+      }
+
+      .grid-container {
+        grid-template-columns: 80px repeat(3, 1fr);
+        gap: 12px;
+      }
+
+      .card {
+        padding: 1rem;
+        min-height: 100px;
+      }
+
+      .card-title {
+        font-size: 1rem;
+      }
+
+      .card-desc {
+        font-size: 0.8rem;
+      }
+
+      .detail-panel {
+        max-width: 700px;
+        margin-left: auto;
+        margin-right: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>9要素の相関図</h1>
+      <p>要素をタップすると、繋がりが見えます</p>
+    </header>
+
+    <main>
+      <div class="grid-wrapper">
+        <div class="col-labels">
+          <span></span>
+          <span>魅力</span>
+          <span>収益力</span>
+          <span>耐久力</span>
+        </div>
+        <div class="grid-container" id="grid">
+          <!-- Row 1: 顧客 -->
+          <div class="row-label">顧客</div>
+          <div class="card" data-id="customer_desire">
+            <div class="card-title">顧客欲求</div>
+            <div class="card-desc">顧客は何を求めていて、何に困っているのか。選ばれるための出発点。</div>
+          </div>
+          <div class="card" data-id="revenue_structure">
+            <div class="card-title">収益構造</div>
+            <div class="card-desc">その顧客から、どうやって・どれくらいの利益を生む設計にするか。</div>
+          </div>
+          <div class="card" data-id="customer_base">
+            <div class="card-title">顧客基盤</div>
+            <div class="card-desc">顧客に知ってもらい、来てもらい、居続けてもらう仕組みの強さ。</div>
+          </div>
+
+          <!-- Row 2: 市場 -->
+          <div class="row-label">市場</div>
+          <div class="card" data-id="competitive_env">
+            <div class="card-title">競争環境</div>
+            <div class="card-desc">そもそも誰と戦っているのか。勝てる土俵で戦えているか。</div>
+          </div>
+          <div class="card" data-id="bargaining_power">
+            <div class="card-title">交渉力</div>
+            <div class="card-desc">顧客や仕入先、規制との力関係。自分が有利な条件で商売できているか。</div>
+          </div>
+          <div class="card" data-id="imitation_barrier">
+            <div class="card-title">模倣障壁</div>
+            <div class="card-desc">他社に真似されにくい壁をどれだけ持っているか。</div>
+          </div>
+
+          <!-- Row 3: パッケージ -->
+          <div class="row-label">パッケージ</div>
+          <div class="card" data-id="offering_value">
+            <div class="card-title">提供価値</div>
+            <div class="card-desc">製品、ブランド、体験をひっくるめて、顧客に届いている価値の総体。</div>
+          </div>
+          <div class="card" data-id="cost_structure">
+            <div class="card-title">コスト構造</div>
+            <div class="card-desc">その価値を届けるためにかかっているお金の中身と配分。</div>
+          </div>
+          <div class="card" data-id="adaptability">
+            <div class="card-title">適応力</div>
+            <div class="card-desc">市場が変わった時に、自分の事業を変えられる力があるかどうか。</div>
+          </div>
+        </div>
+
+        <svg class="svg-overlay" id="svgOverlay"></svg>
+      </div>
+
+      <div class="detail-panel" id="detailPanel">
+        <div class="detail-content" id="detailContent"></div>
+      </div>
+    </main>
+
+    <footer>
+      <div class="brand">しぐなる｜事業の構造を書き換える</div>
+      <a href="#">本編記事を読む</a>
+    </footer>
+  </div>
+
+  <script>
+    // Elements Data
+    const elements = {
+      customer_desire: {
+        id: 'customer_desire',
+        name: '顧客欲求',
+        position: '顧客 × 魅力',
+        gridPos: [0, 0],
+        shortDesc: '顧客は何を求めていて、何に困っているのか。選ばれるための出発点。',
+        detail: 'グリッド全体の入力にあたる要素。ここがズレると他の8要素が全部ズレる。信念・価値観、顧客の目標、障害・摩擦の3つの急所がある。'
+      },
+      revenue_structure: {
+        id: 'revenue_structure',
+        name: '収益構造',
+        position: '顧客 × 収益力',
+        gridPos: [0, 1],
+        shortDesc: 'その顧客から、どうやって・どれくらいの利益を生む設計にするか。',
+        detail: '魅力がどれだけあっても利益が残らなければ事業は続かない。収益モデル、価格設定、販売量の3つの急所がある。'
+      },
+      customer_base: {
+        id: 'customer_base',
+        name: '顧客基盤',
+        position: '顧客 × 耐久力',
+        gridPos: [0, 2],
+        shortDesc: '顧客に知ってもらい、来てもらい、居続けてもらう仕組みの強さ。',
+        detail: '事業のエンジン。認知、獲得、維持の3つの急所がある。ここが弱いとどんなに良い商品でも売上が持続しない。'
+      },
+      competitive_env: {
+        id: 'competitive_env',
+        name: '競争環境',
+        position: '市場 × 魅力',
+        gridPos: [1, 0],
+        shortDesc: 'そもそも誰と戦っているのか。勝てる土俵で戦えているか。',
+        detail: 'カテゴリー定義、戦場の選定、代替・代用品の3つの急所がある。同業者だけでなく同じ目的を別の方法で満たすものも全部競合。'
+      },
+      bargaining_power: {
+        id: 'bargaining_power',
+        name: '交渉力',
+        position: '市場 × 収益力',
+        gridPos: [1, 1],
+        shortDesc: '顧客や仕入先、規制との力関係。自分が有利な条件で商売できているか。',
+        detail: '買い手の力、供給者の力、規制・ルールの3つの急所がある。力関係を無視した事業計画は絵に描いた餅。'
+      },
+      imitation_barrier: {
+        id: 'imitation_barrier',
+        name: '模倣障壁',
+        position: '市場 × 耐久力',
+        gridPos: [1, 2],
+        shortDesc: '他社に真似されにくい壁をどれだけ持っているか。',
+        detail: '法的保護、構造的優位、独自の資源・実行力の3つの急所がある。AI時代にはネットワーク効果とレピュテーションの重要性が加速する。'
+      },
+      offering_value: {
+        id: 'offering_value',
+        name: '提供価値',
+        position: 'パッケージ × 魅力',
+        gridPos: [2, 0],
+        shortDesc: '製品、ブランド、体験をひっくるめて、顧客に届いている価値の総体。',
+        detail: '9要素で最も多くの他の要素と繋がっているハブ。製品・サービス、ブランド、顧客体験の3つの急所がある。ここを動かすとグリッド全体が連動する。'
+      },
+      cost_structure: {
+        id: 'cost_structure',
+        name: 'コスト構造',
+        position: 'パッケージ × 収益力',
+        gridPos: [2, 1],
+        shortDesc: 'その価値を届けるためにかかっているお金の中身と配分。',
+        detail: '固定費、変動費、投資・間接費の3つの急所がある。いじった時に最も危険な連鎖反応（デス・スパイラル）を引き起こす要素。'
+      },
+      adaptability: {
+        id: 'adaptability',
+        name: '適応力',
+        position: 'パッケージ × 耐久力',
+        gridPos: [2, 2],
+        shortDesc: '市場が変わった時に、自分の事業を変えられる力があるかどうか。',
+        detail: '最も見落とされやすく、最も破壊力が大きい要素。拡張性、組織文化・人材、進化・革新の3つの急所がある。'
+      }
+    };
+
+    // Relations Data
+    const relations = [
+      // From customer_desire
+      { from: 'customer_desire', to: 'offering_value', strength: '強', reason: '顧客が本当に求めているものがわかって初めて、提供する価値の設計が決まる。ここがズレていると、どんなに良い商品を作っても求められていないものになる。' },
+      { from: 'customer_desire', to: 'revenue_structure', strength: '強', reason: '顧客が何にいくら払う気があるかは欲求の深さと切実さで決まる。欲求の理解が浅いと、価格設定も収益モデルも的外れになる。' },
+      { from: 'customer_desire', to: 'customer_base', strength: '中', reason: '欲求を正確に捉えた訴求は獲得効率を大幅に上げる。逆に欲求とズレた集客メッセージは、どれだけ広告費を使っても反応が薄い。' },
+      { from: 'customer_desire', to: 'competitive_env', strength: '中', reason: '顧客欲求の理解が深いほど、競合と違う切り口で戦える。同じ市場でもどの欲求に応えるかで競争のルールが変わる。' },
+
+      // From revenue_structure
+      { from: 'revenue_structure', to: 'cost_structure', strength: '強', reason: '収益モデル（売り切り/サブスク等）の選択が、必要なコスト構造を決定する。サブスクなら継続サポートのコスト、売り切りなら新規獲得のコストが重くなる。' },
+      { from: 'revenue_structure', to: 'customer_base', strength: '強', reason: '価格設定と収益モデルが、どんな顧客が来るかを決める。高価格は本気の顧客を集め、低価格は量を集めるが離脱も多い。' },
+      { from: 'revenue_structure', to: 'offering_value', strength: '中', reason: '価格がシグナルとして機能し、顧客の期待値とブランドの印象を同時に決めてしまう。安い価格にすれば提供価値もそれに引きずられる。' },
+      { from: 'revenue_structure', to: 'bargaining_power', strength: '中', reason: '収益構造が健全だと、顧客や仕入先に対して強い立場を取れる。利益率が低いと値下げ圧力に抵抗できなくなる。' },
+
+      // From customer_base
+      { from: 'customer_base', to: 'revenue_structure', strength: '強', reason: '維持の仕組みが強いと顧客生涯価値が上がり、収益構造全体が安定する。維持が弱いと毎月ゼロから売上を作り直す稼ぐ構造から抜け出せない。' },
+      { from: 'customer_base', to: 'imitation_barrier', strength: '中', reason: '獲得した顧客基盤の厚みは、後発にとって最も越えにくい壁の1つ。既存顧客のデータ蓄積やコミュニティはお金では買えない。' },
+      { from: 'customer_base', to: 'bargaining_power', strength: '中', reason: '顧客基盤が大きいほど仕入先に対する交渉力が上がる（大量仕入れの値引き等）。顧客が少ないと足元を見られる。' },
+      { from: 'customer_base', to: 'offering_value', strength: '中', reason: '既存顧客からのフィードバックが提供価値の改善に直結する。顧客との接点が多いほど、何を改善すべきかが見える。' },
+
+      // From competitive_env
+      { from: 'competitive_env', to: 'offering_value', strength: '強', reason: '競合が何を提供しているかによって、自社の提供価値の差別化ポイントが決まる。競合を見ずに商品を作ると、市場に埋もれる。' },
+      { from: 'competitive_env', to: 'revenue_structure', strength: '中', reason: '競合の価格帯や収益モデルが、自社の価格設定の相場感を形成する。競合がサブスクに移行したら、売り切りモデルは不利になりうる。' },
+      { from: 'competitive_env', to: 'bargaining_power', strength: '中', reason: '競合が多いほど買い手の選択肢が増え、交渉力が買い手側に移る。競合が少なければ自社が有利な条件を維持できる。' },
+      { from: 'competitive_env', to: 'customer_desire', strength: '弱', reason: '競合の動きが顧客の期待値を変えることがある。競合が無料で提供し始めたものに、自社が有料で提供し続けるのは難しくなる。' },
+
+      // From bargaining_power
+      { from: 'bargaining_power', to: 'cost_structure', strength: '強', reason: '仕入先に対する交渉力が弱いと原価が上がり、コスト構造を圧迫する。交渉力が強ければ有利な条件を引き出せる。' },
+      { from: 'bargaining_power', to: 'revenue_structure', strength: '中', reason: '買い手の力が強いと値下げ圧力で利益率が削られる。規制の変更が収益モデルそのものを否定する場合もある。' },
+      { from: 'bargaining_power', to: 'adaptability', strength: '弱', reason: '規制やルールの変化に対応するために事業の柔軟性が試される。規制が頻繁に変わる業界ほど適応力が求められる。' },
+
+      // From imitation_barrier
+      { from: 'imitation_barrier', to: 'competitive_env', strength: '強', reason: '壁が高ければ競合の参入を防ぎ、競争環境を有利に保てる。壁がなければ成功した瞬間に模倣者が群がって利益を削り合う。' },
+      { from: 'imitation_barrier', to: 'bargaining_power', strength: '中', reason: '模倣障壁が高い＝代替が効かない存在。代替が効かないほど、顧客に対する交渉力が強くなる。' },
+      { from: 'imitation_barrier', to: 'revenue_structure', strength: '中', reason: '壁が高いほどプレミアム価格を維持できる。壁が崩れると価格競争に巻き込まれ、収益構造が悪化する。' },
+
+      // From offering_value
+      { from: 'offering_value', to: 'customer_desire', strength: '強', reason: '優れた提供価値は顧客の期待値や信念そのものを書き換える。「こんなものが欲しかった」という新しい欲求を生み出す力がある。' },
+      { from: 'offering_value', to: 'customer_base', strength: '強', reason: '提供価値の質が認知（口コミ）、獲得（成約率）、維持（リピート率）の全てに影響する。価値が高ければ顧客基盤は自然に強くなる。' },
+      { from: 'offering_value', to: 'cost_structure', strength: '強', reason: '提供価値を上げるとコストも上がる。良い素材、丁寧なサポート、優れたUX。全部お金として跳ね返ってくる。' },
+      { from: 'offering_value', to: 'competitive_env', strength: '中', reason: '提供価値が圧倒的だと、競争のルールそのものを変えられる。カテゴリーの再定義につながることもある。' },
+      { from: 'offering_value', to: 'imitation_barrier', strength: '中', reason: 'ブランドや顧客体験の質は模倣が困難。製品スペックはコピーできても、体験の一貫性は簡単には真似できない。' },
+      { from: 'offering_value', to: 'revenue_structure', strength: '中', reason: '提供価値の高さがプレミアム価格を正当化する。価値が低ければ価格でしか勝負できなくなる。' },
+
+      // From cost_structure
+      { from: 'cost_structure', to: 'adaptability', strength: '強', reason: 'コスト削減で真っ先に消えるのが投資・間接費。これが適応力を直接破壊する。デス・スパイラルの起点になる最も危険な連鎖。' },
+      { from: 'cost_structure', to: 'offering_value', strength: '中', reason: 'コストの配分が提供価値の質を左右する。材料費を削れば品質が落ち、人件費を削ればサポートが劣化する。' },
+      { from: 'cost_structure', to: 'revenue_structure', strength: '中', reason: 'コスト構造が損益分岐点を決める。固定費が高いと「最低限これだけ売らないと赤字」のラインが上がり、価格設定の自由度が下がる。' },
+
+      // From adaptability
+      { from: 'adaptability', to: 'offering_value', strength: '強', reason: '適応力がないと市場の変化に合わせて提供価値を更新できず、時代遅れになる。適応力があれば新しい価値を生み出し続けられる。' },
+      { from: 'adaptability', to: 'imitation_barrier', strength: '中', reason: '常に進化し続ける企業は追いかける側にとって「動く標的」になる。止まった瞬間に追いつかれる。' },
+      { from: 'adaptability', to: 'competitive_env', strength: '中', reason: '適応力が高い企業は市場の変化をチャンスに変えられる。新技術や規制変更で競争環境が変わった時、適応力の差が勝敗を分ける。' }
+    ];
+
+    // Dangerous patterns
+    const dangerousPatterns = {
+      'デス・スパイラル': [
+        ['cost_structure', 'adaptability'],
+        ['adaptability', 'offering_value'],
+        ['offering_value', 'customer_base'],
+        ['customer_base', 'revenue_structure'],
+        ['revenue_structure', 'cost_structure']
+      ],
+      '売れない原因の誤認': [
+        ['customer_desire', 'offering_value'],
+        ['offering_value', 'customer_base']
+      ],
+      '品質の罠': [
+        ['offering_value', 'cost_structure'],
+        ['cost_structure', 'adaptability']
+      ]
+    };
+
+    function isDangerousRelation(from, to) {
+      for (const [patternName, pairs] of Object.entries(dangerousPatterns)) {
+        for (const [f, t] of pairs) {
+          if (f === from && t === to) {
+            return patternName;
+          }
+        }
+      }
+      return null;
+    }
+
+    // State
+    let selectedElement = null;
+
+    // DOM Elements
+    const cards = document.querySelectorAll('.card');
+    const detailPanel = document.getElementById('detailPanel');
+    const detailContent = document.getElementById('detailContent');
+    const svgOverlay = document.getElementById('svgOverlay');
+
+    // Get card center position
+    function getCardCenter(card) {
+      const rect = card.getBoundingClientRect();
+      const wrapper = document.querySelector('.grid-wrapper');
+      const wrapperRect = wrapper.getBoundingClientRect();
+      return {
+        x: rect.left + rect.width / 2 - wrapperRect.left,
+        y: rect.top + rect.height / 2 - wrapperRect.top
+      };
+    }
+
+    // Draw connections
+    function drawConnections(elementId) {
+      svgOverlay.innerHTML = '';
+
+      const wrapper = document.querySelector('.grid-wrapper');
+      const wrapperRect = wrapper.getBoundingClientRect();
+      svgOverlay.setAttribute('width', wrapperRect.width);
+      svgOverlay.setAttribute('height', wrapperRect.height);
+
+      const sourceCard = document.querySelector(`[data-id="${elementId}"]`);
+      const sourcePos = getCardCenter(sourceCard);
+
+      // Draw lines to affected elements
+      const affectsTo = relations.filter(r => r.from === elementId);
+      const affectsFrom = relations.filter(r => r.to === elementId);
+
+      affectsTo.forEach(rel => {
+        const targetCard = document.querySelector(`[data-id="${rel.to}"]`);
+        const targetPos = getCardCenter(targetCard);
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        const midX = (sourcePos.x + targetPos.x) / 2;
+        const midY = (sourcePos.y + targetPos.y) / 2;
+        const ctrlOffset = 20;
+
+        const d = `M ${sourcePos.x} ${sourcePos.y} Q ${midX} ${midY - ctrlOffset} ${targetPos.x} ${targetPos.y}`;
+        line.setAttribute('d', d);
+        line.classList.add('connection-line', 'animated', 'active');
+        line.style.stroke = '#d4694a';
+        svgOverlay.appendChild(line);
+      });
+
+      affectsFrom.forEach(rel => {
+        const targetCard = document.querySelector(`[data-id="${rel.from}"]`);
+        const targetPos = getCardCenter(targetCard);
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        const midX = (sourcePos.x + targetPos.x) / 2;
+        const midY = (sourcePos.y + targetPos.y) / 2;
+        const ctrlOffset = 20;
+
+        const d = `M ${targetPos.x} ${targetPos.y} Q ${midX} ${midY - ctrlOffset} ${sourcePos.x} ${sourcePos.y}`;
+        line.setAttribute('d', d);
+        line.classList.add('connection-line', 'animated', 'active');
+        line.style.stroke = '#4a8fd4';
+        svgOverlay.appendChild(line);
+      });
+    }
+
+    // Clear all states
+    function clearStates() {
+      cards.forEach(card => {
+        card.classList.remove('selected', 'affect-to', 'affect-from');
+      });
+      svgOverlay.innerHTML = '';
+    }
+
+    // Get strength dots
+    function getStrengthDots(strength) {
+      if (strength === '強') return '●●●';
+      if (strength === '中') return '●●';
+      return '●';
+    }
+
+    // Render detail panel
+    function renderDetailPanel(elementId) {
+      const element = elements[elementId];
+      const affectsTo = relations.filter(r => r.from === elementId);
+      const affectsFrom = relations.filter(r => r.to === elementId);
+
+      const initial = element.name.charAt(0);
+
+      let html = `
+        <div class="detail-header">
+          <div class="detail-icon">${initial}</div>
+          <div class="detail-title-wrap">
+            <h2>${element.name}</h2>
+            <div class="position">${element.position}</div>
+          </div>
+        </div>
+        <p class="detail-desc">${element.detail}</p>
+      `;
+
+      // Affects To section
+      html += `
+        <div class="relations-section">
+          <div class="relations-title">
+            <span class="arrow to">→</span>
+            この要素が影響を与える先
+          </div>
+      `;
+
+      if (affectsTo.length === 0) {
+        html += '<p class="no-relations">この要素から直接影響を受ける要素はありません</p>';
+      } else {
+        affectsTo.forEach(rel => {
+          const targetElement = elements[rel.to];
+          const dangerPattern = isDangerousRelation(rel.from, rel.to);
+          html += `
+            <div class="relation-item to">
+              <div class="relation-header">
+                <span class="relation-target">${targetElement.name}</span>
+                <span class="relation-strength">
+                  <span class="label">${rel.strength}</span>
+                  <span class="dots">${getStrengthDots(rel.strength)}</span>
+                </span>
+              </div>
+              <p class="relation-reason">${rel.reason}</p>
+              ${dangerPattern ? `<div class="danger-badge">⚠ 本編で解説した危険パターン（${dangerPattern}）</div>` : ''}
+            </div>
+          `;
+        });
+      }
+
+      html += '</div>';
+
+      // Affects From section
+      html += `
+        <div class="relations-section">
+          <div class="relations-title">
+            <span class="arrow from">←</span>
+            この要素が影響を受ける元
+          </div>
+      `;
+
+      if (affectsFrom.length === 0) {
+        html += '<p class="no-relations">この要素に直接影響を与える要素はありません</p>';
+      } else {
+        affectsFrom.forEach(rel => {
+          const sourceElement = elements[rel.from];
+          const dangerPattern = isDangerousRelation(rel.from, rel.to);
+          html += `
+            <div class="relation-item from">
+              <div class="relation-header">
+                <span class="relation-target">${sourceElement.name}</span>
+                <span class="relation-strength">
+                  <span class="label">${rel.strength}</span>
+                  <span class="dots">${getStrengthDots(rel.strength)}</span>
+                </span>
+              </div>
+              <p class="relation-reason">${rel.reason}</p>
+              ${dangerPattern ? `<div class="danger-badge">⚠ 本編で解説した危険パターン（${dangerPattern}）</div>` : ''}
+            </div>
+          `;
+        });
+      }
+
+      html += '</div>';
+
+      detailContent.innerHTML = html;
+    }
+
+    // Handle card click
+    function handleCardClick(e) {
+      const card = e.currentTarget;
+      const elementId = card.dataset.id;
+
+      if (selectedElement === elementId) {
+        // Deselect
+        selectedElement = null;
+        clearStates();
+        detailPanel.classList.remove('open');
+        return;
+      }
+
+      // Select new element
+      selectedElement = elementId;
+      clearStates();
+
+      // Highlight selected card
+      card.classList.add('selected');
+
+      // Get relations
+      const affectsTo = relations.filter(r => r.from === elementId);
+      const affectsFrom = relations.filter(r => r.to === elementId);
+
+      // Highlight affected cards
+      affectsTo.forEach(rel => {
+        const targetCard = document.querySelector(`[data-id="${rel.to}"]`);
+        if (targetCard && rel.to !== elementId) {
+          targetCard.classList.add('affect-to');
+        }
+      });
+
+      affectsFrom.forEach(rel => {
+        const sourceCard = document.querySelector(`[data-id="${rel.from}"]`);
+        if (sourceCard && rel.from !== elementId) {
+          sourceCard.classList.add('affect-from');
+        }
+      });
+
+      // Draw connections
+      drawConnections(elementId);
+
+      // Show detail panel
+      renderDetailPanel(elementId);
+      detailPanel.classList.add('open');
+
+      // Scroll to detail panel on mobile
+      if (window.innerWidth < 640) {
+        setTimeout(() => {
+          detailPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 100);
+      }
+    }
+
+    // Initialize
+    cards.forEach(card => {
+      card.addEventListener('click', handleCardClick);
+    });
+
+    // Redraw connections on resize
+    let resizeTimeout;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimeout);
+      resizeTimeout = setTimeout(() => {
+        if (selectedElement) {
+          drawConnections(selectedElement);
+        }
+      }, 100);
+    });
+  </script>
+</body>
+</html>
